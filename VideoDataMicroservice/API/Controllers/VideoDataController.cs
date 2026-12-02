@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Shared.DTO;
 using VideoDataMicroservice.Application.DTO;
 using VideoDataMicroservice.Core.Abstractions;
+using VideoDataMicroservice.Core.Enums;
 using VideoDataMicroservice.Core.Models;
 
 namespace VideoDataMicroservice.API.Controllers;
@@ -22,9 +23,9 @@ public class VideoDataController : ControllerBase
     {
         var response = await _videoDataService.CreateVideoMetadataAsync(
             request.Id, 
-            request.FileName, 
-            null, 
-            request.InitialStatus,
+            request.Title, 
+            request.Description, 
+            VideoStatus.Pending,
             null, 
             cancellationToken);
 
@@ -35,23 +36,8 @@ public class VideoDataController : ControllerBase
 
         return Ok(response.Value);
     }
-    
-    [HttpPost("manifest")]
-    public async Task<ActionResult<Guid>> CreateVideoManifest(CreateVideoManifestRequest request, 
-        CancellationToken cancellationToken)
-    {
-        var response = await _videoDataService
-            .CreateVideoManifestAsync(request.Id, request.Protocol, request.S3Key, cancellationToken);
-        
-        if (response.IsFailure)
-        {
-            return NotFound(response.Error);
-        }
-        
-        return Ok(response.Value);
-    }
 
-    [HttpGet]
+    [HttpGet("{id}")]
     public async Task<ActionResult<VideoMetadata>> GetVideoData(Guid id, CancellationToken cancellationToken)
     {
         var response = await _videoDataService.GetVideoDataAsync(id, cancellationToken);
@@ -79,28 +65,14 @@ public class VideoDataController : ControllerBase
         
         return Ok(response.Value);
     }
-
-    [HttpPut("metadata")]
-    public async Task<ActionResult<Guid>> UpdateVideoMetadata(Guid id, string title, string? description,
-        string thumbnailUrl, CancellationToken cancellationToken)
-    {
-        var response = await _videoDataService
-            .UpdateVideoMetadataAsync(id, title, description, thumbnailUrl, cancellationToken);
-
-        if (response.IsFailure)
-        {
-            return NotFound(response.Error);
-        }
-        
-        return Ok(response.Value);
-    }
-
-    [HttpPut("metadata/status")]
-    public async Task<ActionResult<Guid>> UpdateVideoStatus(UpdateVideoStatusRequest request,
+    
+    [HttpPut("{id}/metadata")]
+    public async Task<ActionResult<Guid>> UpdateVideoMetadata(Guid id, [FromBody] UpdateVideoMetadataRequest request, 
         CancellationToken cancellationToken)
     {
-        var response = await _videoDataService.UpdateVideoStatusAsync(request.Id, request.Status, cancellationToken);
-        
+        var response = await _videoDataService
+            .UpdateVideoMetadataAsync(id, request.Title, request.Description, request.ThumbnailUrl, cancellationToken);
+
         if (response.IsFailure)
         {
             return NotFound(response.Error);
@@ -108,8 +80,8 @@ public class VideoDataController : ControllerBase
         
         return Ok(response.Value);
     }
-
-    [HttpDelete]
+    
+    [HttpDelete("{id}")]
     public async Task<ActionResult<Guid>> DeleteVideoData(Guid id, CancellationToken cancellationToken)
     {
         var response = await _videoDataService.DeleteVideoDataAsync(id, cancellationToken);
@@ -121,5 +93,4 @@ public class VideoDataController : ControllerBase
         
         return Ok(response.Value);
     }
-    
 }

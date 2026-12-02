@@ -17,7 +17,8 @@ public class VideoMicroserviceDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new VideoMetadataConfiguration());
-    
+        modelBuilder.ApplyConfiguration(new VideoManifestConfiguration());
+        
         base.OnModelCreating(modelBuilder);
     }
 }

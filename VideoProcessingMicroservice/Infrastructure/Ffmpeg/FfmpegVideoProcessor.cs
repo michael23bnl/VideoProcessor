@@ -44,6 +44,7 @@ public class FfmpegVideoProcessor : IVideoProcessor
                 -master_pl_name master.m3u8
                 ""{outputDir}\%v.m3u8""
                 ".Replace("\r", "").Replace("\n", " "),
+            
             AdaptiveFormat.Dash => $@"
                 -hide_banner -y
                 -i ""{inputPath}""
@@ -72,9 +73,37 @@ public class FfmpegVideoProcessor : IVideoProcessor
                 -adaptation_sets ""id=0,streams=0,1,2 id=1,streams=3""
                 -f dash
                 ""{outputDir}/manifest.mpd""
-                ".Replace("\r", "").Replace("\n", " ")
+                ".Replace("\r", "").Replace("\n", " "),
             
+            AdaptiveFormat.Cmaf => $@"
+                -hide_banner -y 
+                -i ""{inputPath}""
+                -filter_complex ""[0:v]split=3[v0][v1][v2];
+                [v0]scale=w=-2:h=360,setsar=1,setdar=16/9[v0out];
+                [v1]scale=w=-2:h=480,setsar=1,setdar=16/9[v1out];
+                [v2]scale=w=-2:h=720,setsar=1,setdar=16/9[v2out]""
+                -map ""[v0out]"" -c:v:0 libx264 -profile:v:0 high -b:v:0 800k
+                -map ""[v1out]"" -c:v:1 libx264 -profile:v:1 high -b:v:1 1500k
+                -map ""[v2out]"" -c:v:2 libx264 -profile:v:2 high -b:v:2 3000k
+                -map 0:a:0 -c:a aac -b:a 128k -ac 2
+                -g 48 -keyint_min 48 -sc_threshold 0
+                -f dash
+                -dash_segment_type mp4
+                -seg_duration 4
+                -use_template 1
+                -use_timeline 1
+                -init_seg_name ""init_$RepresentationID$.$ext$""
+                -media_seg_name ""chunk_$RepresentationID$_$Number%05d$.$ext$""
+                -adaptation_sets ""id=0,streams=v id=1,streams=a""
+                -hls_playlist 1
+                -hls_master_name master.m3u8
+                ""{outputDir}/manifest.mpd""
+                ".Replace("\r", "").Replace("\n", " ")
         };
+        
+        // при мультибиттрейтном кодировании нужно явно задавать -sc_threshold 0 и -keyint_min для каждого 
+        //     потока, чтобы ключевые кадры идеально совпадали, иначе плееры будут зависать при переключении качества
+        
         
         /*
          AdaptiveFormat.Dash => $@"

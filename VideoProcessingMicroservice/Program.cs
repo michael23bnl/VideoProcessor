@@ -1,35 +1,63 @@
 
 using Amazon.S3;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Shared.RabbitMq;
 using VideoProcessingMicroservice.Application.Abstractions;
 using VideoProcessingMicroservice.Application.Handlers;
 using VideoProcessingMicroservice.Application.Services;
 using VideoProcessingMicroservice.Application.Services.BackgroundServices;
 using VideoProcessingMicroservice.Core.Abstractions;
 using VideoProcessingMicroservice.Infrastructure.Ffmpeg;
-using VideoProcessingMicroservice.Infrastructure.Http;
 using VideoProcessingMicroservice.Infrastructure.RabbitMq;
-using VideoProcessingMicroservice.Infrastructure.RabbitMq.Connection;
 using VideoProcessingMicroservice.Infrastructure.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.WebHost.ConfigureKestrel(options =>
+builder.Logging.ClearProviders();
+
+builder.Logging.AddOpenTelemetry(options =>
 {
-    options.Limits.MaxRequestBodySize = long.MaxValue;
+    options.SetResourceBuilder(ResourceBuilder.CreateDefault()
+        .AddService("VideoProcessingMicroservice"));
+    options.IncludeScopes = true;
+    options.IncludeFormattedMessage = true;
+
+    options.AddOtlpExporter(exporter =>
+    {
+        exporter.Endpoint = new Uri("http://localhost:3100/otlp/v1/logs");
+        exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
+    });
 });
 
+builder.Services
+    .AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("VideoProcessingMicroservice"))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddOtlpExporter(options =>
+        {
+            options.Endpoint = new Uri("http://localhost:4318/v1/traces");
+            options.Protocol = OtlpExportProtocol.HttpProtobuf;
+        }))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddPrometheusExporter());
+
 builder.Services.AddOpenApi();
-builder.Services.AddSwaggerGen();
-builder.Services.AddControllers();
 
 builder.Services.AddScoped<IVideoStorage, S3VideoStorage>();
 builder.Services.AddScoped<IVideoProcessingService, VideoProcessingService>();
 builder.Services.AddScoped<IVideoUploadedHandler, VideoUploadedHandler>();
-//builder.Services.AddScoped<IVideoProcessor, FfmpegVideoProcessor>();
-builder.Services.AddScoped<IVideoProcessor, FfmpegVideoMultiProcessor>();
-builder.Services.AddScoped<IVideoUploadService, VideoUploadService>();
+builder.Services.AddScoped<IVideoProcessor, FfmpegVideoProcessor>();
+//builder.Services.AddScoped<IVideoProcessor, FfmpegVideoMultiProcessor>();
 
-builder.Services.AddSingleton<IMessageSubscriber, RabbitMqSubscriber>();
 builder.Services.AddSingleton<IRabbitMqConnection>(await RabbitMqConnection.InitializeConnectionAsync());
 builder.Services.AddSingleton<IMessageProducer>(sp =>
 {
@@ -40,6 +68,8 @@ builder.Services.AddSingleton<IMessageProducer>(sp =>
         .GetAwaiter()
         .GetResult();
 });
+builder.Services.AddSingleton<IMessageSubscriber, RabbitMqSubscriber>();
+
 builder.Services.AddHostedService<RabbitMqBackgroundService>();
 
 builder.Services.AddSingleton<IAmazonS3>(_ =>
@@ -57,35 +87,15 @@ builder.Services.AddSingleton<IAmazonS3>(_ =>
     return new AmazonS3Client(accessKey, secretKey, config);
 });
 
-builder.Services.AddHttpClient<IVideoMetadataClient, VideoMetadataClient>(client =>
-{
-    client.BaseAddress = new Uri(builder.Configuration["VideoDataMicroserviceUrl"]);
-});
-
-builder.Services.AddCors(options =>
-{
-    options.AddDefaultPolicy(policy =>
-    {
-        policy
-            .AllowAnyOrigin()
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
-});
-
 var app = builder.Build();
+
+app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
     app.MapOpenApi();
 }
 
-app.MapControllers();
-
 app.UseHttpsRedirection();
-
-app.UseCors();
 
 app.Run();

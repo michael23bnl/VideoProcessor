@@ -1,9 +1,10 @@
+
 using System.Text;
 using System.Text.Json;
 using RabbitMQ.Client;
+using Shared.Events;
+using Shared.RabbitMq;
 using VideoProcessingMicroservice.Application.Abstractions;
-using VideoProcessingMicroservice.Application.DTO;
-using VideoProcessingMicroservice.Infrastructure.RabbitMq.Connection;
 
 namespace VideoProcessingMicroservice.Infrastructure.RabbitMq;
 
@@ -15,36 +16,68 @@ public class RabbitMqProducer : IMessageProducer
     {
         _channel = channel;
     }
-    
+
     public static async Task<RabbitMqProducer> CreateAsync(
         IRabbitMqConnection connection,
         CancellationToken cancellationToken)
     {
         var channel = await connection.CreateChannelAsync(cancellationToken);
 
+        await channel.ExchangeDeclareAsync(
+            exchange: "video.events",
+            type: ExchangeType.Topic,
+            durable: true,
+            cancellationToken: cancellationToken);
+
         return new RabbitMqProducer(channel);
     }
 
-    public async Task SendMessageAsync(VideoUploadedEvent message, CancellationToken cancellationToken)
+    public async Task SendMessageAsync(
+        VideoProcessingStartedEvent message,
+        CancellationToken cancellationToken)
     {
-        var queue = await _channel.QueueDeclareAsync(
-            queue: "video-processing-queue", 
-            durable: true, 
-            autoDelete: false, 
-            exclusive: false, 
-            cancellationToken: cancellationToken);
-        
+        await PublishAsync(
+            message,
+            "video.processing.started",
+            cancellationToken);
+    }
+
+    public async Task SendMessageAsync(
+        VideoProcessingCompletedEvent message,
+        CancellationToken cancellationToken)
+    {
+        await PublishAsync(
+            message,
+            "video.processing.completed",
+            cancellationToken);
+    }
+
+    public async Task SendMessageAsync(
+        VideoProcessingFailedEvent message,
+        CancellationToken cancellationToken)
+    {
+        await PublishAsync(
+            message,
+            "video.processing.failed",
+            cancellationToken);
+    }
+
+    private async Task PublishAsync<T>(
+        T message,
+        string routingKey,
+        CancellationToken cancellationToken)
+    {
         var messageJson = JsonSerializer.Serialize(message);
         var body = Encoding.UTF8.GetBytes(messageJson);
-        
+
         var properties = new BasicProperties
         {
             Persistent = true
         };
 
         await _channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: queue.QueueName,
+            exchange: "video.events",
+            routingKey: routingKey,
             mandatory: true,
             basicProperties: properties,
             body: body,

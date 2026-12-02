@@ -1,3 +1,4 @@
+using Shared.Events;
 using VideoProcessingMicroservice.Application.Abstractions;
 using VideoProcessingMicroservice.Core;
 using VideoProcessingMicroservice.Core.Abstractions;
@@ -13,7 +14,7 @@ public class VideoUploadedHandler : IVideoUploadedHandler
         _videoProcessingService = videoProcessingService;
     }
 
-    public async Task HandleAsync(string key, Guid id, CancellationToken cancellationToken)
+    public async Task HandleAsync(VideoUploadedEvent message, CancellationToken cancellationToken)
     {
         // var hlsProcessingTask = _videoProcessingService
         //     .ProcessVideoAsync(key, id, AdaptiveFormat.Hls, cancellationToken);
@@ -22,9 +23,7 @@ public class VideoUploadedHandler : IVideoUploadedHandler
         //
         // await Task.WhenAll(hlsProcessingTask, dashProcessingTask);
         
-        //await _videoProcessingService.ProcessVideoAsync(key, id, AdaptiveFormat.Hls, cancellationToken);
-        await _videoProcessingService.ProcessVideoAsync(key, id, AdaptiveFormat.Dash, cancellationToken);
-
-        
+        await _videoProcessingService.ProcessVideoAsync(message.Key, message.Id, AdaptiveFormat.Hls, cancellationToken);
+        //await _videoProcessingService.ProcessVideoAsync(key, id, AdaptiveFormat.Dash, cancellationToken);
     }
 }

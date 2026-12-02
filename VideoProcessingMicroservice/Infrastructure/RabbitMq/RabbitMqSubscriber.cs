@@ -2,8 +2,8 @@ using System.Text;
 using System.Text.Json;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using Shared.Events;
 using VideoProcessingMicroservice.Application.Abstractions;
-using VideoProcessingMicroservice.Application.DTO;
 
 namespace VideoProcessingMicroservice.Infrastructure.RabbitMq;
 
@@ -41,12 +41,12 @@ public class RabbitMqSubscriber : IMessageSubscriber
             
             using var scope = _scopeFactory.CreateScope();
             var handler = scope.ServiceProvider.GetRequiredService<IVideoUploadedHandler>();
+            
+            await handler.HandleAsync(message, cancellationToken);
             await channel.BasicAckAsync(
                 deliveryTag: ea.DeliveryTag, 
                 multiple: false,
                 cancellationToken: cancellationToken);
-            await handler.HandleAsync(message.Key, message.Id, cancellationToken);
-            
         };
 
         await channel.BasicConsumeAsync(

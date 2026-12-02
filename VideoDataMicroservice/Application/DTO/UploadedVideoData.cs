@@ -1,3 +1,4 @@
 namespace VideoDataMicroservice.Application.DTO;
 
-public record UploadedVideoData(List<VideoManifestInfo> Manifests, string Title, DateTime UploadedAt);
+public record UploadedVideoData(Guid Id, List<VideoManifestInfo> Manifests, string Title, string? Description, 
+    DateTime UploadedAt);

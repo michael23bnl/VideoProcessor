@@ -6,11 +6,17 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 	ProjectSection(SolutionItems) = preProject
 		docker-compose.yaml = docker-compose.yaml
 		.env = .env
+		datasource.yaml = datasource.yaml
+		prometheus.yaml = prometheus.yaml
+		loki-config.yaml = loki-config.yaml
+		tempo.yaml = tempo.yaml
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VideoProcessingMicroservice", "VideoProcessingMicroservice\VideoProcessingMicroservice.csproj", "{0E665EE1-D0A0-4089-941E-CBBA109C9FCB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shared", "Shared\Shared.csproj", "{D87580E9-033D-481C-BFF2-E6E7988389B2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VideoUploadMicroservice", "VideoUploadMicroservice\VideoUploadMicroservice.csproj", "{BD4A68BC-EF4C-44D3-8AEA-6145E97CA1EE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -30,5 +36,9 @@ Global
 		{D87580E9-033D-481C-BFF2-E6E7988389B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D87580E9-033D-481C-BFF2-E6E7988389B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D87580E9-033D-481C-BFF2-E6E7988389B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BD4A68BC-EF4C-44D3-8AEA-6145E97CA1EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BD4A68BC-EF4C-44D3-8AEA-6145E97CA1EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BD4A68BC-EF4C-44D3-8AEA-6145E97CA1EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BD4A68BC-EF4C-44D3-8AEA-6145E97CA1EE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

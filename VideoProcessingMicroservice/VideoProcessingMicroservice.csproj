@@ -11,8 +11,6 @@
         <PackageReference Include="AWSSDK.S3" Version="4.0.13.1" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0"/>
         <PackageReference Include="Minio" Version="7.0.0" />
-        <PackageReference Include="RabbitMQ.Client" Version="7.2.0" />
-        <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.1" />
     </ItemGroup>
 
     <ItemGroup>
@@ -22,11 +20,11 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="API\" />
+      <ProjectReference Include="..\Shared\Shared.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Shared\Shared.csproj" />
+      <Folder Include="FFmpeg\" />
     </ItemGroup>
 
 </Project>

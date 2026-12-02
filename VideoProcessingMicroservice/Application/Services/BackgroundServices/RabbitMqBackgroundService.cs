@@ -1,6 +1,6 @@
 using RabbitMQ.Client;
+using Shared.RabbitMq;
 using VideoProcessingMicroservice.Application.Abstractions;
-using VideoProcessingMicroservice.Infrastructure.RabbitMq.Connection;
 
 namespace VideoProcessingMicroservice.Application.Services.BackgroundServices;
 

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using Shared.Enums;
 using VideoDataMicroservice.Core.Abstractions;
+using VideoDataMicroservice.Core.Enums;
 using VideoDataMicroservice.Core.Models;
 
 namespace VideoDataMicroservice.Infrastructure.Repositories;
@@ -74,15 +74,21 @@ public class VideoDataRepository : IVideoDataRepository
         return await query.ToListAsync(cancellationToken);
     }
 
-    public async Task<int> UpdateAsync(Guid id, string title, string? description,
-        string thumbnailUrl, CancellationToken cancellationToken)
+    public async Task<int> UpdateAsync(Guid id, string? title, string? description,
+        string? thumbnailUrl, CancellationToken cancellationToken)
     {
-        var rowsUpdated = await _dbContext.VideoMetadata
-            .Where(vm => vm.Id == id)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(vm => vm.Title, title)
-                .SetProperty(vm => vm.Description, description)
-                .SetProperty(vm => vm.ThumbnailUrl, thumbnailUrl), cancellationToken);
+        var query = _dbContext.VideoMetadata.Where(vm => vm.Id == id);
+        var rowsUpdated = await query.ExecuteUpdateAsync(s =>
+        {
+            if (title != null)
+                s.SetProperty(vm => vm.Title, title);
+
+            if (description != null)
+                s.SetProperty(vm => vm.Description, description);
+
+            if (thumbnailUrl != null)
+                s.SetProperty(vm => vm.ThumbnailUrl, thumbnailUrl);
+        }, cancellationToken);
         
         return rowsUpdated;
     }

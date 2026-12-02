@@ -1,6 +1,4 @@
-using System.Diagnostics;
-using Shared.DTO;
-using Shared.Enums;
+using Shared.Events;
 using VideoProcessingMicroservice.Application.Abstractions;
 using VideoProcessingMicroservice.Core;
 using VideoProcessingMicroservice.Core.Abstractions;
@@ -11,14 +9,14 @@ public class VideoProcessingService : IVideoProcessingService
 {
     private readonly IVideoStorage _videoStorage;
     private readonly IVideoProcessor _videoProcessor;
-    private readonly IVideoMetadataClient _videoMetadataClient;
+    private readonly IMessageProducer _messageProducer;
 
     public VideoProcessingService(IVideoStorage videoStorage, IVideoProcessor videoProcessor, 
-        IVideoMetadataClient videoMetadataClient)
+        IMessageProducer messageProducer)
     {
         _videoStorage = videoStorage;
         _videoProcessor = videoProcessor;
-        _videoMetadataClient = videoMetadataClient;
+        _messageProducer = messageProducer;
     }
     
     public async Task ProcessVideoAsync(string key, Guid id, AdaptiveFormat format, CancellationToken cancellationToken)
@@ -32,6 +30,12 @@ public class VideoProcessingService : IVideoProcessingService
                 S3StorageDirName = "hls"
             },
             AdaptiveFormat.Dash => new FormatConfig
+            {
+                OutputDirName = "dash",
+                ManifestFileName = "manifest.mpd",
+                S3StorageDirName = "dash"
+            },
+            AdaptiveFormat.Cmaf => new FormatConfig
             {
                 OutputDirName = "dash",
                 ManifestFileName = "manifest.mpd",
@@ -50,16 +54,13 @@ public class VideoProcessingService : IVideoProcessingService
 
         try
         {
-            await using var inputStream = await _videoStorage.DownloadAsync(key, cancellationToken);
+            await _messageProducer.SendMessageAsync(
+                new VideoProcessingStartedEvent(id), cancellationToken);
             
-            var sw = Stopwatch.StartNew();
+            await using var inputStream = await _videoStorage.DownloadAsync(key, cancellationToken);
             
             await _videoProcessor.ProcessAsync(inputStream, inputPath, outputDir, format, cancellationToken);
             
-            sw.Stop();
-
-            Console.WriteLine($"Время обработки: {sw.Elapsed}");
-
             var videoId = Path.GetFileNameWithoutExtension(key);
             string s3Key;
             
@@ -71,22 +72,24 @@ public class VideoProcessingService : IVideoProcessingService
             }
             
             s3Key = $"{formatConfig.S3StorageDirName}/{videoId}/{formatConfig.ManifestFileName}";
-            
-            var setKeyTask = _videoMetadataClient.CreateManifestAsync(new CreateVideoManifestRequest(
-                id,
-                format == AdaptiveFormat.Hls ? "hls" : "dash",
-                s3Key), cancellationToken);
-            var updateStatusTask = _videoMetadataClient.UpdateStatusAsync(new UpdateVideoStatusRequest(
-                id,
-                VideoStatus.Ready), cancellationToken);
 
-            await Task.WhenAll(setKeyTask, updateStatusTask);
+
+            await _messageProducer.SendMessageAsync(
+                new VideoProcessingCompletedEvent(
+                    id, 
+                    format switch
+                    {
+                        AdaptiveFormat.Hls => "hls",
+                        AdaptiveFormat.Dash => "dash",
+                        AdaptiveFormat.Cmaf => "cmaf"
+                    }, 
+                    s3Key), 
+                cancellationToken);
         }
         catch
         {
-            await _videoMetadataClient.UpdateStatusAsync(new UpdateVideoStatusRequest(
-                id,
-                VideoStatus.Failed), cancellationToken);
+            await _messageProducer.SendMessageAsync(
+                new VideoProcessingFailedEvent(id), cancellationToken);
         }
         finally
         {
@@ -128,14 +131,12 @@ public class VideoProcessingService : IVideoProcessingService
             
             inputStream.Position = 0; // сброс для следующей конверсии
         }
-        var setKeyTask = _videoMetadataClient.CreateManifestAsync(new CreateVideoManifestRequest(
-            id,
-            "None",
-            $"full/{videoId}"), cancellationToken);
-        var updateStatusTask = _videoMetadataClient.UpdateStatusAsync(new UpdateVideoStatusRequest(
-            id,
-            VideoStatus.Ready), cancellationToken);
-
-        await Task.WhenAll(setKeyTask, updateStatusTask);
+        
+        await _messageProducer.SendMessageAsync(
+            new VideoProcessingCompletedEvent(
+                id, 
+                "None", 
+                $"full/{videoId}"), 
+            cancellationToken);
     }
 }

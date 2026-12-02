@@ -17,6 +17,44 @@
       retries: 5    
 #    networks:
 #      - video-processing-network
+        
+  user-postgres:
+    container_name: user-data-postgres
+    image: postgres:latest
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_USER_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-user-data:/var/lib/postgresql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_USER_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+        
+        #  video-upload:
+#    container_name: video-upload-microservice
+#    build:
+#      context: .
+#      dockerfile: VideoUploadMicroservice/Dockerfile
+#    ports:
+#      - "8082:8080"
+#    environment:
+#      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+#      Minio__Endpoint: http://minio:9000
+#      Minio__AccessKey: ${MINIO_ACCESS_KEY}
+#      Minio__SecretKey: ${MINIO_SECRET_KEY}
+#      RabbitMQ__HostName: rabbitmq
+#    depends_on:
+#      rabbitmq:
+#        condition: service_healthy
+#      minio:
+#        condition: service_healthy
+#    networks:
+#      - video-processing-network
 
 #  video-processing:
 #    container_name: video-processing-microservice
@@ -45,7 +83,7 @@
 #      context: .
 #      dockerfile: VideoDataMicroservice/Dockerfile
 #    ports:
-#      - "8081:80"
+#      - "8081:8080"
 #    environment:
 #      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
 #      ConnectionStrings__DefaultConnection: >
@@ -67,8 +105,8 @@
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: "guest"
-      RABBITMQ_DEFAULT_PASS: "guest"
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -100,11 +138,68 @@
       retries: 5
 #    networks:
 #      - video-processing-network
+  
+  
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yaml'
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prom_data:/prometheus
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=grafana
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml
+  
+  loki:
+    image: grafana/loki
+    container_name: loki
+    ports:
+      - "3100:3100"
+    restart: unless-stopped
+    command:
+      - '-config.file=/etc/loki/loki-config.yaml'
+    volumes:
+      - ./loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+  
+  tempo:
+    image: grafana/tempo:latest
+    container_name: tempo
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/tempo/tempo.yaml'
+    ports:
+      - "3200:3200"
+      - "4318:4318"
+    volumes:
+      - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo_data:/var/tempo
 
 volumes:
   postgres-data:
+  postgres-user-data:
   minio-data:
   rabbitmq-data:
+  prom_data:
+  loki_data:
+  grafana_data:
+  tempo_data:
 
 networks:
   video-processing-network:

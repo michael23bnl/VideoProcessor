@@ -1,7 +1,7 @@
-using Shared.Enums;
 using Shared.Result;
 using VideoDataMicroservice.Application.DTO;
 using VideoDataMicroservice.Core.Abstractions;
+using VideoDataMicroservice.Core.Enums;
 using VideoDataMicroservice.Core.Models;
 using VideoDataMicroservice.Core.Models.Errors;
 
@@ -76,20 +76,22 @@ public class VideoDataService : IVideoDataService
         
         var uploadedVideoData = videoData
             .Select(vm => new UploadedVideoData(
+                vm.Id,
                 vm.Manifests
                     .Select(m => new VideoManifestInfo(
                         m.Protocol, 
                         m.S3Key))
                     .ToList(), 
                 vm.Title, 
+                vm.Description ?? "",
                 vm.UploadedAt!.Value))
             .ToList();
         
         return Result<List<UploadedVideoData>>.Success(uploadedVideoData);
     }
 
-    public async Task<Result<Guid>> UpdateVideoMetadataAsync(Guid id, string title, string? description, 
-        string thumbnailUrl, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> UpdateVideoMetadataAsync(Guid id, string? title, string? description, 
+        string? thumbnailUrl, CancellationToken cancellationToken)
     {
         var rowsUpdated = await _videoDataRepository.UpdateAsync(id, title, description, 
             thumbnailUrl, cancellationToken);

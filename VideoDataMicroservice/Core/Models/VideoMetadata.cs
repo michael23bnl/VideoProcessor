@@ -1,4 +1,4 @@
-using Shared.Enums;
+using VideoDataMicroservice.Core.Enums;
 
 namespace VideoDataMicroservice.Core.Models;
 

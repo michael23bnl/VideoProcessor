@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using Shared.Enums;
+using VideoDataMicroservice.Core.Enums;
 using VideoDataMicroservice.Core.Models;
 
 namespace VideoDataMicroservice.Core.Abstractions;
@@ -13,8 +13,8 @@ public interface IVideoDataRepository
     //Task<List<VideoData>> GetAllAsync(CancellationToken cancellationToken);
     Task<List<VideoMetadata>> GetAllFilteredAsync(Expression<Func<VideoMetadata, bool>>? filter = null, 
         CancellationToken cancellationToken = default);
-    Task<int> UpdateAsync(Guid id, string title, string? description,
-        string thumbnailUrl, CancellationToken cancellationToken);
+    Task<int> UpdateAsync(Guid id, string? title, string? description,
+        string? thumbnailUrl, CancellationToken cancellationToken);
     Task<int> UpdateStatusAsync(Guid id, VideoStatus status,
         CancellationToken cancellationToken);
     Task<int> SetUploadDateAsync(Guid id,
