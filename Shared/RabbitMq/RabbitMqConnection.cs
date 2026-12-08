@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using RabbitMQ.Client;
 
 namespace Shared.RabbitMq;
@@ -13,21 +14,22 @@ public class RabbitMqConnection : IRabbitMqConnection, IAsyncDisposable
         _connection = connection;
     }
 
-    public static async Task<RabbitMqConnection> InitializeConnectionAsync()
+    public static async Task<RabbitMqConnection> InitializeConnectionAsync(IConfiguration config)
     {
         var factory = new ConnectionFactory
         {
-            HostName = "localhost",
-            //HostName = "rabbitmq",
+            HostName = config["RabbitMQ:Host"]!,
+            ConsumerDispatchConcurrency =
+                config.GetValue<ushort>(
+                    "RabbitMQ:ConsumerDispatchConcurrency")
         };
         var connection = await factory.CreateConnectionAsync();
         
         return new RabbitMqConnection(connection);
     }
     
-    public Task<IChannel> CreateChannelAsync(
-        CancellationToken cancellationToken = default)
-        => _connection.CreateChannelAsync(options: null, cancellationToken: cancellationToken);
+    public Task<IChannel> CreateChannelAsync(CancellationToken cancellationToken = default) => 
+        _connection.CreateChannelAsync(options: null, cancellationToken: cancellationToken);
 
     public async ValueTask DisposeAsync()
     {

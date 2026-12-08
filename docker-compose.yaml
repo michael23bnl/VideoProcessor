@@ -1,4 +1,72 @@
 ﻿services:
+  
+  video-upload:
+    container_name: video-upload-microservice
+    build:
+      context: .
+      dockerfile: VideoUploadMicroservice/Dockerfile
+    ports:
+      - "8082:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+#      Minio__Endpoint: http://minio:9000
+#      Minio__AccessKey: ${MINIO_ACCESS_KEY}
+#      Minio__SecretKey: ${MINIO_SECRET_KEY}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - video-processing-network
+    profiles: ["app"]
+
+  video-processing:
+    container_name: video-processing-microservice
+    build:
+      context: .
+      dockerfile: VideoProcessingMicroservice/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+#      Minio__Endpoint: http://minio:9000
+#      Minio__AccessKey: ${MINIO_ACCESS_KEY}
+#      Minio__SecretKey: ${MINIO_SECRET_KEY}
+#      RabbitMQ__HostName: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - video-processing-network
+    profiles: ["app"]
+
+  video-metadata:
+    container_name: video-metadata-microservice
+    build:
+      context: .
+      dockerfile: VideoDataMicroservice/Dockerfile
+    ports:
+      - "8081:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+#      ConnectionStrings__DefaultConnection: >
+#        Host=${DB_HOST};
+#        Port=${DB_PORT};
+#        Database=${POSTGRES_DB};
+#        Username=${POSTGRES_USER};
+#        Password=${POSTGRES_PASSWORD}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      metadata-postgres:
+        condition: service_healthy
+    networks:
+      - video-processing-network
+    profiles: ["app"]
+        
   metadata-postgres:
     container_name: video-metadata-postgres
     image: postgres:latest
@@ -11,93 +79,14 @@
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5    
-#    networks:
-#      - video-processing-network
-        
-  user-postgres:
-    container_name: user-data-postgres
-    image: postgres:latest
-    ports:
-      - "5433:5432"
-    environment:
-      POSTGRES_DB: ${POSTGRES_USER_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes:
-      - postgres-user-data:/var/lib/postgresql
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_USER_DB}" ]
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
       interval: 10s
       timeout: 5s
       retries: 5
-        
-        #  video-upload:
-#    container_name: video-upload-microservice
-#    build:
-#      context: .
-#      dockerfile: VideoUploadMicroservice/Dockerfile
-#    ports:
-#      - "8082:8080"
-#    environment:
-#      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
-#      Minio__Endpoint: http://minio:9000
-#      Minio__AccessKey: ${MINIO_ACCESS_KEY}
-#      Minio__SecretKey: ${MINIO_SECRET_KEY}
-#      RabbitMQ__HostName: rabbitmq
-#    depends_on:
-#      rabbitmq:
-#        condition: service_healthy
-#      minio:
-#        condition: service_healthy
-#    networks:
-#      - video-processing-network
-
-#  video-processing:
-#    container_name: video-processing-microservice
-#    build:
-#      context: .
-#      dockerfile: VideoProcessingMicroservice/Dockerfile
-#    ports:
-#      - "8080:8080"
-#    environment:
-#      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
-#      Minio__Endpoint: http://minio:9000
-#      Minio__AccessKey: ${MINIO_ACCESS_KEY}
-#      Minio__SecretKey: ${MINIO_SECRET_KEY}
-#      RabbitMQ__HostName: rabbitmq
-#    depends_on:
-#      rabbitmq:
-#        condition: service_healthy
-#      minio:
-#        condition: service_healthy
-#    networks:
-#      - video-processing-network
-
-#  video-metadata:
-#    container_name: video-metadata-microservice
-#    build:
-#      context: .
-#      dockerfile: VideoDataMicroservice/Dockerfile
-#    ports:
-#      - "8081:8080"
-#    environment:
-#      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
-#      ConnectionStrings__DefaultConnection: >
-#        Host=${DB_HOST};
-#        Port=${DB_PORT};
-#        Database=${POSTGRES_DB};
-#        Username=${POSTGRES_USER};
-#        Password=${POSTGRES_PASSWORD}
-#    depends_on:
-#      metadata-postgres:
-#        condition: service_healthy
-#    networks:
-#      - video-processing-network
-        
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
+  
   rabbitmq:
     container_name: rabbitmq
     image: rabbitmq:3-management
@@ -116,8 +105,9 @@
       retries: 10
       start_period: 60s  
     restart: always
-#    networks:
-#      - video-processing-network
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
   
   minio:
     container_name: video-minio
@@ -136,10 +126,9 @@
       interval: 10s
       timeout: 5s
       retries: 5
-#    networks:
-#      - video-processing-network
-  
-  
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
 
   prometheus:
     image: prom/prometheus
@@ -152,6 +141,9 @@
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
       - prom_data:/prometheus
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
 
   grafana:
     image: grafana/grafana
@@ -165,6 +157,9 @@
     volumes:
       - grafana_data:/var/lib/grafana
       - ./datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
   
   loki:
     image: grafana/loki
@@ -177,6 +172,9 @@
     volumes:
       - ./loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki_data:/loki
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
   
   tempo:
     image: grafana/tempo:latest
@@ -190,10 +188,12 @@
     volumes:
       - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo_data:/var/tempo
+    networks:
+      - video-processing-network
+    profiles: ["infra"]
 
 volumes:
   postgres-data:
-  postgres-user-data:
   minio-data:
   rabbitmq-data:
   prom_data:

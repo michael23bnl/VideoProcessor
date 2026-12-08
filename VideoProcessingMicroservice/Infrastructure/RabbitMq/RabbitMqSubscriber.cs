@@ -10,10 +10,12 @@ namespace VideoProcessingMicroservice.Infrastructure.RabbitMq;
 public class RabbitMqSubscriber : IMessageSubscriber
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IConfiguration _config;
 
-    public RabbitMqSubscriber(IServiceScopeFactory scopeFactory)
+    public RabbitMqSubscriber(IServiceScopeFactory scopeFactory, IConfiguration config)
     {
         _scopeFactory = scopeFactory;
+        _config = config;
     }
 
     public async Task ReceiveMessageAsync(IChannel channel, CancellationToken cancellationToken)
@@ -24,10 +26,12 @@ public class RabbitMqSubscriber : IMessageSubscriber
             autoDelete: false,
             exclusive: false,
             cancellationToken: cancellationToken);
+        var prefetchCount = _config.GetValue<ushort>(
+            "RabbitMQ:PrefetchCount");
         
         await channel.BasicQosAsync(
             prefetchSize: 0, 
-            prefetchCount: 1, 
+            prefetchCount: prefetchCount, 
             global: false,
             cancellationToken: cancellationToken);
         

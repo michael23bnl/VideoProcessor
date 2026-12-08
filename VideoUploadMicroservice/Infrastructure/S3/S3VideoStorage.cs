@@ -12,11 +12,14 @@ public class S3VideoStorage : IVideoStorage
     private readonly string _originalBucketName;
     private readonly string _processedBucketName;
     private readonly List<string> _allowedExtensions = [".mp4", ".webm", ".mov", ".avi", ".wmv", ".mkv", ".flv"];
-    private readonly IAmazonS3 _s3Client;
+    private readonly IAmazonS3 _s3InternalClient;
+    private readonly IAmazonS3 _s3ExternalClient;
 
-    public S3VideoStorage(IAmazonS3 s3Client, IConfiguration config)
+    public S3VideoStorage(S3Clients s3Clients, IConfiguration config)
     {
-        _s3Client = s3Client;
+        _s3InternalClient = s3Clients.Internal;
+        _s3ExternalClient =  s3Clients.External;
+        
         _originalBucketName = config["Minio:Buckets:Original"];
         _processedBucketName = config["Minio:Buckets:Processed"];
     }
@@ -25,7 +28,7 @@ public class S3VideoStorage : IVideoStorage
     {
         try
         {
-            await _s3Client.HeadBucketAsync(new HeadBucketRequest
+            await _s3InternalClient.HeadBucketAsync(new HeadBucketRequest
             {
                 BucketName = bucketName
             }, cancellationToken);
@@ -34,7 +37,7 @@ public class S3VideoStorage : IVideoStorage
         {
             if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                await _s3Client.PutBucketAsync(new PutBucketRequest
+                await _s3InternalClient.PutBucketAsync(new PutBucketRequest
                 {
                     BucketName = bucketName
                 }, cancellationToken);
@@ -62,7 +65,7 @@ public class S3VideoStorage : IVideoStorage
             Key = key
         };
     
-        var initResponse = await _s3Client.InitiateMultipartUploadAsync(initRequest, cancellationToken);
+        var initResponse = await _s3InternalClient.InitiateMultipartUploadAsync(initRequest, cancellationToken);
         var uploadId = initResponse.UploadId;
         var totalParts = (int)Math.Ceiling(request.FileSize / (double)ChunkSize);
         
@@ -82,7 +85,7 @@ public class S3VideoStorage : IVideoStorage
                 PartNumber = i
             };
     
-            var url = await _s3Client.GetPreSignedURLAsync(urlRequest);
+            var url = await _s3ExternalClient.GetPreSignedURLAsync(urlRequest);
     
             url = url.Replace("https://", "http://");
             presignedUrls.Add(new PresignedPartUrl(i, url));
@@ -148,7 +151,7 @@ public class S3VideoStorage : IVideoStorage
             PartETags = request.Parts.Select(p => new PartETag(p.PartNumber, p.ETag)).ToList()
         };
 
-        var response = await _s3Client.CompleteMultipartUploadAsync(completeRequest, cancellationToken);
+        var response = await _s3InternalClient.CompleteMultipartUploadAsync(completeRequest, cancellationToken);
         
         return new UploadCompletedResponse(response.Key);
     }
@@ -162,7 +165,7 @@ public class S3VideoStorage : IVideoStorage
             UploadId = uploadId
         };
     
-        await _s3Client.AbortMultipartUploadAsync(abortRequest, cancellationToken);
+        await _s3InternalClient.AbortMultipartUploadAsync(abortRequest, cancellationToken);
     }
 
     public async Task<string> GetDownloadUrlAsync(string key)
@@ -175,7 +178,7 @@ public class S3VideoStorage : IVideoStorage
             Expires = DateTime.UtcNow.AddMinutes(30)
         };
 
-        var url = await _s3Client.GetPreSignedURLAsync(request);
+        var url = await _s3ExternalClient.GetPreSignedURLAsync(request);
         
         url = url.Replace("https://", "http://");
 

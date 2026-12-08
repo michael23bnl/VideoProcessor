@@ -25,10 +25,18 @@ public class RabbitMqBackgroundService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            await _messageSubscriber.ReceiveMessageAsync(_channel!, cancellationToken);
-        }
+        // while (!cancellationToken.IsCancellationRequested)
+        // {
+        //     await _messageSubscriber.ReceiveMessageAsync(_channel!, cancellationToken);
+        // }
+        
+        await _messageSubscriber.ReceiveMessageAsync(
+            _channel!,
+            cancellationToken);
+        
+        await Task.Delay(
+            Timeout.Infinite,
+            cancellationToken);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)

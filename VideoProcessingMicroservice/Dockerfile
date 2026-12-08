@@ -124,10 +124,10 @@ FROM base AS ffmpeg
 USER root
 ENV BIN=/usr/bin/
 ENV FFmpeg=/app/FFmpeg/
-ENV FFmpegBin=/app/FFmpeg/ffmpeg-master-latest-linux64-lgpl/bin
+ENV FFmpegBin=/app/FFmpeg/ffmpeg-master-latest-linux64-gpl/bin
 
 # ADD автоматически распаковывает .tar.xz файл
-ADD VideoProcessingMicroservice/FFmpeg/ffmpeg-master-latest-linux64-lgpl.tar.xz $FFmpeg
+ADD VideoProcessingMicroservice/FFmpeg/ffmpeg-master-latest-linux64-gpl.tar.xz $FFmpeg
 
 RUN chmod +x $FFmpegBin/ffmpeg \
     && chmod +x $FFmpegBin/ffprobe \

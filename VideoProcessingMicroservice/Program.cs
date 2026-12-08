@@ -1,10 +1,6 @@
 
 using Amazon.S3;
-using OpenTelemetry.Exporter;
-using OpenTelemetry.Logs;
-using OpenTelemetry.Metrics;
-using OpenTelemetry.Resources;
-using OpenTelemetry.Trace;
+using Shared.Extensions;
 using Shared.RabbitMq;
 using VideoProcessingMicroservice.Application.Abstractions;
 using VideoProcessingMicroservice.Application.Handlers;
@@ -12,43 +8,13 @@ using VideoProcessingMicroservice.Application.Services;
 using VideoProcessingMicroservice.Application.Services.BackgroundServices;
 using VideoProcessingMicroservice.Core.Abstractions;
 using VideoProcessingMicroservice.Infrastructure.Ffmpeg;
+using VideoProcessingMicroservice.Infrastructure.Metrics;
 using VideoProcessingMicroservice.Infrastructure.RabbitMq;
 using VideoProcessingMicroservice.Infrastructure.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Logging.ClearProviders();
-
-builder.Logging.AddOpenTelemetry(options =>
-{
-    options.SetResourceBuilder(ResourceBuilder.CreateDefault()
-        .AddService("VideoProcessingMicroservice"));
-    options.IncludeScopes = true;
-    options.IncludeFormattedMessage = true;
-
-    options.AddOtlpExporter(exporter =>
-    {
-        exporter.Endpoint = new Uri("http://localhost:3100/otlp/v1/logs");
-        exporter.Protocol = OtlpExportProtocol.HttpProtobuf;
-    });
-});
-
-builder.Services
-    .AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService("VideoProcessingMicroservice"))
-    .WithTracing(tracing => tracing
-        .AddAspNetCoreInstrumentation()
-        .AddHttpClientInstrumentation()
-        .AddOtlpExporter(options =>
-        {
-            options.Endpoint = new Uri("http://localhost:4318/v1/traces");
-            options.Protocol = OtlpExportProtocol.HttpProtobuf;
-        }))
-    .WithMetrics(metrics => metrics
-        .AddAspNetCoreInstrumentation()
-        .AddHttpClientInstrumentation()
-        .AddRuntimeInstrumentation()
-        .AddPrometheusExporter());
+builder.AddObservability("VideoProcessingMicroservice.FFmpeg");
 
 builder.Services.AddOpenApi();
 
@@ -57,8 +23,9 @@ builder.Services.AddScoped<IVideoProcessingService, VideoProcessingService>();
 builder.Services.AddScoped<IVideoUploadedHandler, VideoUploadedHandler>();
 builder.Services.AddScoped<IVideoProcessor, FfmpegVideoProcessor>();
 //builder.Services.AddScoped<IVideoProcessor, FfmpegVideoMultiProcessor>();
-
-builder.Services.AddSingleton<IRabbitMqConnection>(await RabbitMqConnection.InitializeConnectionAsync());
+builder.Services.AddSingleton<FfmpegMetrics>();
+builder.Services.AddSingleton<IRabbitMqConnection>(await RabbitMqConnection
+    .InitializeConnectionAsync(builder.Configuration));
 builder.Services.AddSingleton<IMessageProducer>(sp =>
 {
     var connection = sp.GetRequiredService<IRabbitMqConnection>();
@@ -87,9 +54,18 @@ builder.Services.AddSingleton<IAmazonS3>(_ =>
     return new AmazonS3Client(accessKey, secretKey, config);
 });
 
+builder.Services.AddSingleton<ProcessRunner>();
+builder.Services.AddSingleton<FfmpegCommandFactory>();
+
+var ffmpegOptions = builder.Configuration
+    .GetSection("FFmpeg")
+    .Get<FfmpegOptions>() ?? new FfmpegOptions();
+
+builder.Services.AddSingleton(ffmpegOptions);
+
 var app = builder.Build();
 
-app.UseOpenTelemetryPrometheusScrapingEndpoint();
+app.MapObservability();
 
 if (app.Environment.IsDevelopment())
 {

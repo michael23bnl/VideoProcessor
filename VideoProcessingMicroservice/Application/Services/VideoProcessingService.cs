@@ -62,17 +62,15 @@ public class VideoProcessingService : IVideoProcessingService
             await _videoProcessor.ProcessAsync(inputStream, inputPath, outputDir, format, cancellationToken);
             
             var videoId = Path.GetFileNameWithoutExtension(key);
-            string s3Key;
             
             foreach (var file in Directory.GetFiles(outputDir))
             {
                 await using var fs = File.OpenRead(file);
-                s3Key = $"{formatConfig.S3StorageDirName}/{videoId}/{Path.GetFileName(file)}";
+                
+                string s3Key = $"{formatConfig.S3StorageDirName}/{videoId}/{Path.GetFileName(file)}";
+                
                 await _videoStorage.UploadAsync(fs, s3Key, cancellationToken);
             }
-            
-            s3Key = $"{formatConfig.S3StorageDirName}/{videoId}/{formatConfig.ManifestFileName}";
-
 
             await _messageProducer.SendMessageAsync(
                 new VideoProcessingCompletedEvent(
@@ -83,13 +81,17 @@ public class VideoProcessingService : IVideoProcessingService
                         AdaptiveFormat.Dash => "dash",
                         AdaptiveFormat.Cmaf => "cmaf"
                     }, 
-                    s3Key), 
+                    $"{formatConfig.S3StorageDirName}/{videoId}/{formatConfig.ManifestFileName}"), 
                 cancellationToken);
         }
-        catch
+        catch (Exception ex)
         {
+            Console.WriteLine(ex.Message);
+            
             await _messageProducer.SendMessageAsync(
                 new VideoProcessingFailedEvent(id), cancellationToken);
+            
+            throw;
         }
         finally
         {

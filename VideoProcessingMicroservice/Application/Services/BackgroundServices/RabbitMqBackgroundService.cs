@@ -25,10 +25,20 @@ public class RabbitMqBackgroundService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            await _messageSubscriber.ReceiveMessageAsync(_channel!, cancellationToken);
-        }
+        // while (!cancellationToken.IsCancellationRequested)
+        // {
+        //     await _messageSubscriber.ReceiveMessageAsync(_channel!, cancellationToken);
+        // }
+        
+        // через бесконечный цикл при PrefetchCount == 1 одновременно выполнялись несколько процессов
+        
+        await _messageSubscriber.ReceiveMessageAsync(
+            _channel!,
+            cancellationToken);
+        
+        await Task.Delay(
+            Timeout.Infinite,
+            cancellationToken);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
